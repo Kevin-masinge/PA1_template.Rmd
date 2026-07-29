@@ -1,0 +1,184 @@
+---
+title: "Reproducible Research: Peer Assessment 1"
+author: "Kevin Masinge"
+output: html_document
+---
+
+## Loading and preprocessing the data
+
+```{r, echo=TRUE}
+activity <- read.csv("activity.csv")
+
+activity$date <- as.Date(activity$date)
+
+str(activity)
+head(activity)
+summary(activity)
+```
+
+The dataset was loaded using `read.csv()`. The `date` variable was converted into a Date format so that date-based calculations could be performed correctly.
+
+## What is the mean total number of steps taken per day?
+
+For this part of the assignment, missing values are ignored.
+
+```{r, echo=TRUE}
+steps_per_day <- aggregate(steps ~ date, data = activity, sum, na.rm = TRUE)
+
+head(steps_per_day)
+```
+
+### Histogram of total number of steps taken each day
+
+```{r, echo=TRUE}
+hist(
+  steps_per_day$steps,
+  main = "Total Number of Steps Taken Each Day",
+  xlab = "Total Steps per Day",
+  col = "lightblue",
+  border = "black"
+)
+```
+
+### Mean and median total number of steps taken per day
+
+```{r, echo=TRUE}
+mean_steps <- mean(steps_per_day$steps)
+median_steps <- median(steps_per_day$steps)
+
+mean_steps
+median_steps
+```
+
+The mean total number of steps taken per day is approximately `r round(mean_steps, 2)`.  
+The median total number of steps taken per day is `r median_steps`.
+
+## What is the average daily activity pattern?
+
+```{r, echo=TRUE}
+average_interval <- aggregate(steps ~ interval, data = activity, mean, na.rm = TRUE)
+
+head(average_interval)
+```
+
+### Time series plot of average steps by interval
+
+```{r, echo=TRUE}
+plot(
+  average_interval$interval,
+  average_interval$steps,
+  type = "l",
+  main = "Average Daily Activity Pattern",
+  xlab = "5-minute Interval",
+  ylab = "Average Number of Steps"
+)
+```
+
+### Interval with the maximum average number of steps
+
+```{r, echo=TRUE}
+max_interval <- average_interval[which.max(average_interval$steps), ]
+
+max_interval
+```
+
+The 5-minute interval that contains the maximum average number of steps is interval `r max_interval$interval`.
+
+## Imputing missing values
+
+### Total number of missing values
+
+```{r, echo=TRUE}
+missing_values <- sum(is.na(activity$steps))
+
+missing_values
+```
+
+There are `r missing_values` missing values in the `steps` variable.
+
+### Strategy for imputing missing values
+
+The strategy used to fill in missing values is to replace each missing value with the mean number of steps for that same 5-minute interval. This approach is suitable because activity levels are likely to vary by time of day.
+
+```{r, echo=TRUE}
+activity_imputed <- activity
+
+for (i in 1:nrow(activity_imputed)) {
+  if (is.na(activity_imputed$steps[i])) {
+    interval_value <- activity_imputed$interval[i]
+    replacement_value <- average_interval$steps[average_interval$interval == interval_value]
+    activity_imputed$steps[i] <- replacement_value
+  }
+}
+
+sum(is.na(activity_imputed$steps))
+```
+
+The result confirms that there are no missing values remaining in the imputed dataset.
+
+### Histogram after missing values are imputed
+
+```{r, echo=TRUE}
+steps_per_day_imputed <- aggregate(steps ~ date, data = activity_imputed, sum)
+
+hist(
+  steps_per_day_imputed$steps,
+  main = "Total Number of Steps Taken Each Day After Imputation",
+  xlab = "Total Steps per Day",
+  col = "lightgreen",
+  border = "black"
+)
+```
+
+### Mean and median after imputation
+
+```{r, echo=TRUE}
+mean_steps_imputed <- mean(steps_per_day_imputed$steps)
+median_steps_imputed <- median(steps_per_day_imputed$steps)
+
+mean_steps_imputed
+median_steps_imputed
+```
+
+After imputing missing values, the mean total number of steps per day is approximately `r round(mean_steps_imputed, 2)`.  
+The median total number of steps per day is approximately `r round(median_steps_imputed, 2)`.
+
+The values are very similar to the original estimates. The mean remains almost the same, while the median changes slightly. The main impact of imputing missing data is that it creates a complete dataset and includes days with missing observations in the analysis.
+
+## Are there differences in activity patterns between weekdays and weekends?
+
+```{r, echo=TRUE}
+activity_imputed$day_type <- ifelse(
+  weekdays(activity_imputed$date) %in% c("Saturday", "Sunday"),
+  "weekend",
+  "weekday"
+)
+
+activity_imputed$day_type <- factor(activity_imputed$day_type, levels = c("weekday", "weekend"))
+
+head(activity_imputed)
+```
+
+### Panel plot comparing weekdays and weekends
+
+```{r, echo=TRUE}
+library(lattice)
+
+average_day_type <- aggregate(
+  steps ~ interval + day_type,
+  data = activity_imputed,
+  mean
+)
+
+xyplot(
+  steps ~ interval | day_type,
+  data = average_day_type,
+  type = "l",
+  layout = c(1, 2),
+  xlab = "5-minute Interval",
+  ylab = "Average Number of Steps",
+  main = "Average Activity Patterns: Weekday vs Weekend"
+)
+```
+
+The panel plot compares the average activity pattern for weekdays and weekends. It shows how the average number of steps varies across the 5-minute intervals for each type of day.
